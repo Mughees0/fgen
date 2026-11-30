@@ -5,6 +5,73 @@ from parser import Parser
 
 class TestParser(unittest.TestCase):
 
+
+    def test_single_argument(self):
+
+        ast = Parser(tokenize(
+            'use Stage("Lexer")'
+        )).parse()
+
+        self.assertEqual(
+            ast[0]["arguments"],
+            [("STRING", "Lexer")]
+        )
+
+    def test_multiple_arguments(self):
+
+        ast = Parser(tokenize(
+            'use Stage("Lexer", navy, 20)'
+        )).parse()
+
+        self.assertEqual(
+            ast[0]["arguments"],
+            [
+                ("STRING", "Lexer"),
+                ("IDENTIFIER", "navy"),
+                ("NUMBER", 20)
+            ]
+        )
+
+    def test_argumentless_usage(self):
+
+        ast = Parser(tokenize(
+            "use Arrow"
+        )).parse()
+
+        self.assertEqual(ast[0]["arguments"], [])
+
+    def test_empty_argument_list(self):
+
+        ast = Parser(tokenize(
+            "use Arrow()"
+        )).parse()
+
+        self.assertEqual(ast[0]["arguments"], [])
+
+    def test_missing_argument_comma(self):
+
+        with self.assertRaises(SyntaxError):
+
+            Parser(tokenize(
+                'use Stage("Lexer" navy)'
+            )).parse()
+
+    def test_trailing_argument_comma(self):
+
+        with self.assertRaises(SyntaxError):
+
+            Parser(tokenize(
+                'use Stage("Lexer",)'
+            )).parse()
+
+    def test_unclosed_argument_list(self):
+
+        with self.assertRaises(SyntaxError):
+
+            Parser(tokenize(
+                'use Stage("Lexer"'
+            )).parse()
+
     def test_single_parameter(self):
 
         source = '''

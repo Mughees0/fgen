@@ -18,6 +18,45 @@ PROPERTIES = {
 
 class Parser:
 
+    def parse_arguments(self):
+
+        arguments = []
+
+        if self.current()[0] != "LPAREN":
+            return arguments
+
+        self.expect("LPAREN")
+
+        if self.current()[0] == "RPAREN":
+            self.advance()
+            return arguments
+
+        while True:
+
+            token = self.current()
+
+            if token[0] not in {
+                "STRING",
+                "NUMBER",
+                "IDENTIFIER"
+            }:
+                raise SyntaxError(
+                    f"Invalid argument: {token[1]}"
+                )
+
+            arguments.append(token)
+
+            self.advance()
+
+            if self.current()[0] != "COMMA":
+                break
+
+            self.advance()
+
+        self.expect("RPAREN")
+
+        return arguments
+
     def parse_parameters(self):
 
         parameters = []
@@ -241,11 +280,14 @@ class Parser:
 
         name = self.expect("IDENTIFIER")[1]
 
+        arguments = self.parse_arguments()
+
         self.expect("NEWLINE")
 
         return {
             "type": "use",
             "value": name,
+            "arguments": arguments,
             "properties": {},
             "children": []
         }
