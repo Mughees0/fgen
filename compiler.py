@@ -21,7 +21,7 @@ def compile_source(source):
 def main():
 
     parser = argparse.ArgumentParser(
-        description="Compile UI source code into HTML."
+        description="Fgen — Compile frontend source code into HTML and CSS."
     )
 
     parser.add_argument(

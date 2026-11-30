@@ -1,3 +1,11 @@
+# Fgen — Frontend Generator
+
+**Build websites without writing HTML or CSS.**
+
+Fgen is an open-source, declarative frontend language designed to make user interface development natural, intuitive and accessible.
+
+Its mission is to eliminate unnecessary frontend complexity by allowing developers to describe their intentions while the compiler handles the underlying web technologies.
+
 # UI Language
 
 **Build websites without writing HTML or CSS.**

@@ -1,4 +1,4 @@
-# Language Specification — v0.1.0
+# Fgen Language Specification — v0.1.0
 
 ## 1. Source files
 
