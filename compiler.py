@@ -6,7 +6,7 @@ from generator import generate_html
 from resolver import resolve_components
 
 
-VERSION = "0.1.0"
+VERSION = "0.2.0"
 
 
 def compile_source(source):
