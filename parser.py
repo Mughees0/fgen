@@ -18,6 +18,39 @@ PROPERTIES = {
 
 class Parser:
 
+    def parse_parameters(self):
+
+        parameters = []
+
+        if self.current()[0] != "LPAREN":
+            return parameters
+
+        self.expect("LPAREN")
+
+        if self.current()[0] == "RPAREN":
+            self.advance()
+            return parameters
+
+        while True:
+
+            name = self.expect("IDENTIFIER")[1]
+
+            if name in parameters:
+                raise SyntaxError(
+                    f"Duplicate parameter: {name}"
+                )
+
+            parameters.append(name)
+
+            if self.current()[0] != "COMMA":
+                break
+
+            self.advance()
+
+        self.expect("RPAREN")
+
+        return parameters
+
     def __init__(self, tokens):
         self.tokens = tokens
         self.position = 0
@@ -74,7 +107,7 @@ class Parser:
             "type": keyword,
             "value": None,
             "properties": {},
-            "children": []
+            "children": [],
         }
 
         # Read page name
@@ -179,8 +212,10 @@ class Parser:
             )
 
         name = self.expect("IDENTIFIER")[1]
+        parameters = self.parse_parameters()
 
         node = {
+            "parameters": parameters,
             "type": "component",
             "value": name,
             "properties": {},

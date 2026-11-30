@@ -5,6 +5,87 @@ from parser import Parser
 
 class TestParser(unittest.TestCase):
 
+    def test_single_parameter(self):
+
+        source = '''
+component Stage(name):
+    text "Stage"
+'''
+
+        ast = Parser(tokenize(source)).parse()
+
+        self.assertEqual(
+            ast[0]["parameters"], ["name"]
+        )
+
+    def test_multiple_parameters(self):
+
+        source = '''
+component Stage(name, shade, space):
+    text "Stage"
+'''
+
+        ast = Parser(tokenize(source)).parse()
+
+        self.assertEqual(
+            ast[0]["parameters"],
+            ["name", "shade", "space"]
+        )
+
+    def test_parameterless_component(self):
+
+        source = '''
+component Arrow:
+    text "Down"
+'''
+
+        ast = Parser(tokenize(source)).parse()
+
+        self.assertEqual(ast[0]["parameters"], [])
+
+    def test_empty_parameter_list(self):
+
+        source = '''
+component Arrow():
+    text "Down"
+'''
+
+        ast = Parser(tokenize(source)).parse()
+
+        self.assertEqual(ast[0]["parameters"], [])
+
+    def test_duplicate_parameter(self):
+
+        source = '''
+component Stage(name, name):
+    text "Stage"
+'''
+
+        with self.assertRaisesRegex(
+            SyntaxError, "Duplicate parameter: name"
+        ):
+            Parser(tokenize(source)).parse()
+
+    def test_missing_parameter_comma(self):
+
+        source = '''
+component Stage(name shade):
+    text "Stage"
+'''
+
+        with self.assertRaises(SyntaxError):
+            Parser(tokenize(source)).parse()
+
+    def test_invalid_parameter_type(self):
+
+        source = '''
+component Stage(20):
+    text "Stage"
+'''
+
+        with self.assertRaises(SyntaxError):
+            Parser(tokenize(source)).parse()
+
     def test_heading(self):
 
         ast = Parser(
