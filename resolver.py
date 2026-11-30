@@ -1,3 +1,72 @@
+PROPERTY_TYPES = {
+    "size": "NUMBER",
+    "width": "NUMBER",
+    "height": "NUMBER",
+    "padding": "NUMBER",
+    "spacing": "NUMBER",
+    "rounded": "NUMBER",
+    "color": "IDENTIFIER",
+    "background": "IDENTIFIER",
+    "align": "IDENTIFIER",
+    "justify": "IDENTIFIER"
+}
+
+
+
+def resolve_properties(properties, bindings):
+
+    resolved = {}
+
+    for name, value in properties.items():
+
+        value = resolve_value(
+            value,
+            bindings,
+            PROPERTY_TYPES[name]
+        )
+
+        if name == "align":
+
+            if value not in {
+                "start", "center", "end", "stretch"
+            }:
+                raise SyntaxError(
+                    f"Invalid alignment: {value}"
+                )
+
+        if name == "justify":
+
+            if value not in {
+                "start", "center", "end", "between"
+            }:
+                raise SyntaxError(
+                    f"Invalid justification: {value}"
+                )
+
+        resolved[name] = value
+
+    return resolved
+
+def resolve_value(value, bindings, expected_type):
+
+    if not isinstance(value, tuple):
+        return value
+
+    token_type, resolved_value = resolve_argument(
+        value,
+        bindings
+    )
+
+    if token_type != expected_type:
+
+        raise SyntaxError(
+            f"Invalid parameter type: expected "
+            f"{expected_type}, got {token_type}"
+        )
+
+    return resolved_value
+
+
 def collect_components(ast):
 
     components = {}
@@ -115,7 +184,11 @@ def validate_components(components, render_nodes):
     # Detect circular dependencies
     validate_cycles(graph)
 
-def expand_nodes(nodes, components):
+
+def expand_nodes(nodes, components, bindings=None):
+
+    if bindings is None:
+        bindings = {}
 
     expanded = []
 
@@ -127,22 +200,45 @@ def expand_nodes(nodes, components):
 
             component = components[name]
 
+            local_bindings = bind_arguments(
+                component,
+                node.get("arguments", []),
+                bindings
+            )
+
             children = expand_nodes(
                 component["children"],
-                components
+                components,
+                local_bindings
             )
 
             expanded.extend(children)
 
         else:
 
+            value = node["value"]
+
+            if node["type"] in {
+                "heading", "text", "button"
+            }:
+
+                value = resolve_value(
+                    value,
+                    bindings,
+                    "STRING"
+                )
+
             new_node = {
                 "type": node["type"],
-                "value": node["value"],
-                "properties": node["properties"].copy(),
+                "value": value,
+                "properties": resolve_properties(
+                    node["properties"],
+                    bindings
+                ),
                 "children": expand_nodes(
                     node["children"],
-                    components
+                    components,
+                    bindings
                 )
             }
 

@@ -7,11 +7,93 @@ from resolver import (
     validate_components,
     build_dependency_graph,
     bind_arguments,
-    resolve_components
+    resolve_components,
+    resolve_value,
+    resolve_properties
 )
 
 
 class TestResolver(unittest.TestCase):
+
+    def test_string_substitution(self):
+
+        result = resolve_value(
+            ("PARAMETER", "name"),
+            {"name": ("STRING", "Lexer")},
+            "STRING"
+        )
+
+        self.assertEqual(result, "Lexer")
+
+    def test_number_substitution(self):
+
+        result = resolve_value(
+            ("PARAMETER", "space"),
+            {"space": ("NUMBER", 20)},
+            "NUMBER"
+        )
+
+        self.assertEqual(result, 20)
+
+    def test_identifier_substitution(self):
+
+        result = resolve_value(
+            ("PARAMETER", "shade"),
+            {"shade": ("IDENTIFIER", "navy")},
+            "IDENTIFIER"
+        )
+
+        self.assertEqual(result, "navy")
+
+    def test_invalid_substitution_type(self):
+
+        with self.assertRaisesRegex(
+            SyntaxError, "Invalid parameter type"
+        ):
+            resolve_value(
+                ("PARAMETER", "space"),
+                {"space": ("STRING", "Hello")},
+                "NUMBER"
+            )
+
+    def test_literal_preservation(self):
+
+        result = resolve_value(
+            "name",
+            {"name": ("STRING", "Lexer")},
+            "STRING"
+        )
+
+        self.assertEqual(result, "name")
+
+    def test_valid_alignment_substitution(self):
+
+        result = resolve_properties(
+            {"align": ("PARAMETER", "direction")},
+            {"direction": ("IDENTIFIER", "center")}
+        )
+
+        self.assertEqual(result, {"align": "center"})
+
+    def test_invalid_alignment_substitution(self):
+
+        with self.assertRaisesRegex(
+            SyntaxError, "Invalid alignment"
+        ):
+            resolve_properties(
+                {"align": ("PARAMETER", "direction")},
+                {"direction": ("IDENTIFIER", "banana")}
+            )
+
+    def test_invalid_justification_substitution(self):
+
+        with self.assertRaisesRegex(
+            SyntaxError, "Invalid justification"
+        ):
+            resolve_properties(
+                {"justify": ("PARAMETER", "direction")},
+                {"direction": ("IDENTIFIER", "banana")}
+            )
 
 
     def test_argument_binding(self):
