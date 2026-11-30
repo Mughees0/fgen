@@ -5,6 +5,10 @@ KEYWORDS = {
     "button",
     "row",
     "column",
+    
+    # Components
+    "component",
+    "use",
 
     # Appearance
     "size",

@@ -48,3 +48,40 @@ class TestLexer(unittest.TestCase):
 
         with self.assertRaises(SyntaxError):
             tokenize("@")
+
+    def test_component_definition(self):
+
+        source = 'component Arrow:\n    text "↓"'
+
+        expected = [
+            ("KEYWORD", "component"),
+            ("IDENTIFIER", "Arrow"),
+            ("COLON", ":"),
+            ("NEWLINE", "\n"),
+            ("INDENT", 4),
+            ("KEYWORD", "text"),
+            ("STRING", "↓"),
+            ("NEWLINE", "\n"),
+            ("DEDENT", 0),
+            ("EOF", None)
+        ]
+
+        self.assertEqual(tokenize(source), expected)
+
+    def test_component_usage(self):
+
+        expected = [
+            ("KEYWORD", "use"),
+            ("IDENTIFIER", "Arrow"),
+            ("NEWLINE", "\n"),
+            ("EOF", None)
+        ]
+
+        self.assertEqual(tokenize("use Arrow"), expected)
+
+    def test_component_name_case_sensitivity(self):
+
+        tokens = tokenize("use Arrow\nuse arrow")
+
+        self.assertIn(("IDENTIFIER", "Arrow"), tokens)
+        self.assertIn(("IDENTIFIER", "arrow"), tokens)
