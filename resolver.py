@@ -20,3 +20,97 @@ def collect_components(ast):
             render_nodes.append(node)
 
     return components, render_nodes
+
+def find_references(node):
+
+    references = []
+
+    if node["type"] == "use":
+        references.append(node["value"])
+
+    for child in node["children"]:
+        references.extend(find_references(child))
+
+    return references
+
+def build_dependency_graph(components):
+
+    graph = {}
+
+    for name, node in components.items():
+
+        references = find_references(node)
+
+        graph[name] = list(dict.fromkeys(references))
+
+    return graph
+
+def validate_references(nodes, components):
+
+    for node in nodes:
+
+        references = find_references(node)
+
+        for name in references:
+
+            if name not in components:
+                raise SyntaxError(
+                    f"Undefined component: {name}"
+                )
+
+def validate_cycles(graph):
+
+    visiting = set()
+    visited = set()
+    path = []
+
+    def visit(name):
+
+        if name in visiting:
+
+            start = path.index(name)
+
+            cycle = path[start:] + [name]
+
+            raise SyntaxError(
+                "Circular component dependency: "
+                + " -> ".join(cycle)
+            )
+
+        if name in visited:
+            return
+
+        visiting.add(name)
+        path.append(name)
+
+        for dependency in graph[name]:
+            visit(dependency)
+
+        path.pop()
+        visiting.remove(name)
+
+        visited.add(name)
+
+    for name in graph:
+        visit(name)
+
+
+def validate_components(components, render_nodes):
+
+    # Validate references inside component definitions
+    validate_references(
+        components.values(),
+        components
+    )
+
+    # Validate references inside renderable elements
+    validate_references(
+        render_nodes,
+        components
+    )
+
+    # Build dependency graph
+    graph = build_dependency_graph(components)
+
+    # Detect circular dependencies
+    validate_cycles(graph)

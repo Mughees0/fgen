@@ -2,10 +2,151 @@ import unittest
 
 from lexer import tokenize
 from parser import Parser
-from resolver import collect_components
+from resolver import (
+    collect_components,
+    validate_components,
+    build_dependency_graph
+)
 
 
 class TestResolver(unittest.TestCase):
+
+    def validate_source(self, source):
+
+        ast = Parser(tokenize(source)).parse()
+
+        components, render_nodes = collect_components(ast)
+
+        validate_components(components, render_nodes)
+
+    def test_valid_dependency(self):
+
+        source = '''
+component Header:
+    use Logo
+
+component Logo:
+    heading "Fgen"
+
+page Home:
+    use Header
+'''
+
+        self.validate_source(source)
+
+    def test_undefined_component(self):
+
+        source = '''
+page Home:
+    use Missing
+'''
+
+        with self.assertRaisesRegex(
+            SyntaxError, "Undefined component: Missing"
+        ):
+            self.validate_source(source)
+
+    def test_undefined_nested_reference(self):
+
+        source = '''
+component Header:
+    column:
+        use Missing
+'''
+
+        with self.assertRaisesRegex(
+            SyntaxError, "Undefined component: Missing"
+        ):
+            self.validate_source(source)
+
+    def test_self_reference(self):
+
+        source = '''
+component A:
+    use A
+'''
+
+        with self.assertRaisesRegex(
+            SyntaxError, "A -> A"
+        ):
+            self.validate_source(source)
+
+    def test_circular_dependency(self):
+
+        source = '''
+component A:
+    use B
+
+component B:
+    use C
+
+component C:
+    use A
+'''
+
+        with self.assertRaisesRegex(
+            SyntaxError, "A -> B -> C -> A"
+        ):
+            self.validate_source(source)
+
+    def test_shared_dependency(self):
+
+        source = '''
+component A:
+    use B
+    use C
+
+component B:
+    use D
+
+component C:
+    use D
+
+component D:
+    text "Shared component"
+
+page Home:
+    use A
+'''
+
+        self.validate_source(source)
+
+    def test_case_sensitive_reference(self):
+
+        source = '''
+component Arrow:
+    text "Down"
+
+page Home:
+    use arrow
+'''
+
+        with self.assertRaisesRegex(
+            SyntaxError, "Undefined component: arrow"
+        ):
+            self.validate_source(source)
+
+    def test_dependency_graph(self):
+
+        source = '''
+component A:
+    use B
+    use B
+
+component B:
+    text "Hello"
+'''
+
+        ast = Parser(tokenize(source)).parse()
+
+        components, _ = collect_components(ast)
+
+        graph = build_dependency_graph(components)
+
+        self.assertEqual(
+            graph,
+            {"A": ["B"], "B": []}
+        )
 
     def test_collect_component(self):
 
