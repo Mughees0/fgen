@@ -114,3 +114,52 @@ def validate_components(components, render_nodes):
 
     # Detect circular dependencies
     validate_cycles(graph)
+
+def expand_nodes(nodes, components):
+
+    expanded = []
+
+    for node in nodes:
+
+        if node["type"] == "use":
+
+            name = node["value"]
+
+            component = components[name]
+
+            children = expand_nodes(
+                component["children"],
+                components
+            )
+
+            expanded.extend(children)
+
+        else:
+
+            new_node = {
+                "type": node["type"],
+                "value": node["value"],
+                "properties": node["properties"].copy(),
+                "children": expand_nodes(
+                    node["children"],
+                    components
+                )
+            }
+
+            expanded.append(new_node)
+
+    return expanded
+
+
+def resolve_components(ast):
+
+    components, render_nodes = collect_components(ast)
+
+    validate_components(components, render_nodes)
+
+    expanded_ast = expand_nodes(
+        render_nodes,
+        components
+    )
+
+    return expanded_ast
