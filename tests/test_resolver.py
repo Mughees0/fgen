@@ -1,5 +1,6 @@
 import unittest
 
+from resolver import resolve_components
 from lexer import tokenize
 from parser import Parser
 from resolver import (
@@ -10,6 +11,42 @@ from resolver import (
 
 
 class TestResolver(unittest.TestCase):
+
+    def test_independent_component_instances(self):
+
+        source = '''
+component Arrow:
+    text "Down":
+        color blue
+
+page Home:
+    use Arrow
+    use Arrow
+'''
+
+        ast = Parser(tokenize(source)).parse()
+
+        resolved = resolve_components(ast)
+
+        first = resolved[0]["children"][0]
+        second = resolved[0]["children"][1]
+
+        first["properties"]["color"] = "red"
+
+        self.assertEqual(
+            first["properties"]["color"], "red"
+        )
+
+        self.assertEqual(
+            second["properties"]["color"], "blue"
+        )
+
+        self.assertIsNot(first, second)
+
+        self.assertIsNot(
+            first["properties"],
+            second["properties"]
+        )
 
     def validate_source(self, source):
 
