@@ -4,6 +4,69 @@ from lexer import tokenize
 
 class TestLexer(unittest.TestCase):
 
+    def test_component_parameters(self):
+
+        tokens = tokenize("component Stage(name, shade):")
+
+        expected = [
+            ("KEYWORD", "component"),
+            ("IDENTIFIER", "Stage"),
+            ("LPAREN", "("),
+            ("IDENTIFIER", "name"),
+            ("COMMA", ","),
+            ("IDENTIFIER", "shade"),
+            ("RPAREN", ")"),
+            ("COLON", ":"),
+            ("NEWLINE", "\n"),
+            ("EOF", None)
+        ]
+
+        self.assertEqual(tokens, expected)
+
+    def test_component_arguments(self):
+
+        tokens = tokenize('use Stage("Lexer", navy, 20)')
+
+        expected = [
+            ("KEYWORD", "use"),
+            ("IDENTIFIER", "Stage"),
+            ("LPAREN", "("),
+            ("STRING", "Lexer"),
+            ("COMMA", ","),
+            ("IDENTIFIER", "navy"),
+            ("COMMA", ","),
+            ("NUMBER", 20),
+            ("RPAREN", ")"),
+            ("NEWLINE", "\n"),
+            ("EOF", None)
+        ]
+
+        self.assertEqual(tokens, expected)
+
+    def test_empty_argument_list(self):
+
+        tokens = tokenize("use Arrow()")
+
+        expected = [
+            ("KEYWORD", "use"),
+            ("IDENTIFIER", "Arrow"),
+            ("LPAREN", "("),
+            ("RPAREN", ")"),
+            ("NEWLINE", "\n"),
+            ("EOF", None)
+        ]
+
+        self.assertEqual(tokens, expected)
+
+    def test_punctuation_inside_string(self):
+
+        tokens = tokenize('text "Hello, World (Fgen)"')
+
+        self.assertIn(
+            ("STRING", "Hello, World (Fgen)"),
+            tokens
+        )
+
     def test_heading(self):
 
         source = 'heading "Hello"'
