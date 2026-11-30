@@ -4,6 +4,60 @@ from compiler import compile_source
 
 class TestCompiler(unittest.TestCase):
 
+    def test_unused_component_missing_argument(self):
+
+        source = '''
+component Title(name):
+    heading name
+
+component Header:
+    use Title
+
+page Home:
+    text "Welcome"
+'''
+
+        with self.assertRaisesRegex(
+            SyntaxError, "expects 1 arguments, got 0"
+        ):
+            compile_source(source)
+
+    def test_unused_component_excess_arguments(self):
+
+        source = '''
+component Arrow:
+    text "Down"
+
+component Header:
+    use Arrow("Extra")
+
+page Home:
+    text "Welcome"
+'''
+
+        with self.assertRaisesRegex(
+            SyntaxError, "expects 0 arguments, got 1"
+        ):
+            compile_source(source)
+
+    def test_valid_unused_parameter_forwarding(self):
+
+        source = '''
+component Title(name):
+    heading name
+
+component Header(title):
+    use Title(title)
+
+page Home:
+    text "Welcome"
+'''
+
+        html = compile_source(source)
+
+        self.assertIn("Welcome", html)
+
+
     def test_parameterized_component(self):
 
         source = '''

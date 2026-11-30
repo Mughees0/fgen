@@ -11,7 +11,35 @@ PROPERTY_TYPES = {
     "justify": "IDENTIFIER"
 }
 
+def validate_argument_counts(nodes, components):
 
+    for node in nodes:
+
+        if node["type"] == "use":
+
+            name = node["value"]
+
+            component = components[name]
+
+            expected = len(
+                component.get("parameters", [])
+            )
+
+            actual = len(
+                node.get("arguments", [])
+            )
+
+            if expected != actual:
+                raise SyntaxError(
+                    f"Component {name} expects "
+                    f"{expected} arguments, "
+                    f"got {actual}"
+                )
+
+        validate_argument_counts(
+            node["children"],
+            components
+        )
 
 def resolve_properties(properties, bindings):
 
@@ -166,22 +194,28 @@ def validate_cycles(graph):
 
 def validate_components(components, render_nodes):
 
-    # Validate references inside component definitions
     validate_references(
         components.values(),
         components
     )
 
-    # Validate references inside renderable elements
     validate_references(
         render_nodes,
         components
     )
 
-    # Build dependency graph
+    validate_argument_counts(
+        components.values(),
+        components
+    )
+
+    validate_argument_counts(
+        render_nodes,
+        components
+    )
+
     graph = build_dependency_graph(components)
 
-    # Detect circular dependencies
     validate_cycles(graph)
 
 
