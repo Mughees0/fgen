@@ -4,6 +4,194 @@ from compiler import compile_source
 
 class TestCompiler(unittest.TestCase):
 
+    def test_parameterized_component(self):
+
+        source = '''
+component Stage(name, shade, space):
+    column:
+        background shade
+        padding space
+
+        heading name
+
+page Home:
+    use Stage("Lexer", navy, 20)
+    use Stage("Parser", darkgreen, 30)
+'''
+
+        expected = '''
+page Home:
+    column:
+        background navy
+        padding 20
+
+        heading "Lexer"
+
+    column:
+        background darkgreen
+        padding 30
+
+        heading "Parser"
+'''
+
+        self.assertEqual(
+            compile_source(source),
+            compile_source(expected)
+        )
+
+    def test_nested_parameter_forwarding(self):
+
+        source = '''
+component Title(name):
+    heading name
+
+component Header(title):
+    use Title(title)
+
+page Home:
+    use Header("Welcome")
+'''
+
+        expected = '''
+page Home:
+    heading "Welcome"
+'''
+
+        self.assertEqual(
+            compile_source(source),
+            compile_source(expected)
+        )
+
+    def test_parameter_literal_preservation(self):
+
+        source = '''
+component Stage(name):
+    heading name
+    text "name"
+
+page Home:
+    use Stage("Lexer")
+'''
+
+        expected = '''
+page Home:
+    heading "Lexer"
+    text "name"
+'''
+
+        self.assertEqual(
+            compile_source(source),
+            compile_source(expected)
+        )
+
+    def test_parameter_missing_argument(self):
+
+        source = '''
+component Stage(name):
+    heading name
+
+page Home:
+    use Stage
+'''
+
+        with self.assertRaisesRegex(
+            SyntaxError, "expects 1 arguments, got 0"
+        ):
+            compile_source(source)
+
+    def test_parameter_excess_argument(self):
+
+        source = '''
+component Stage(name):
+    heading name
+
+page Home:
+    use Stage("Lexer", "Parser")
+'''
+
+        with self.assertRaisesRegex(
+            SyntaxError, "expects 1 arguments, got 2"
+        ):
+            compile_source(source)
+
+    def test_invalid_text_parameter_type(self):
+
+        source = '''
+component Stage(name):
+    heading name
+
+page Home:
+    use Stage(20)
+'''
+
+        with self.assertRaisesRegex(
+            SyntaxError, "Invalid parameter type"
+        ):
+            compile_source(source)
+
+    def test_invalid_numeric_parameter_type(self):
+
+        source = '''
+component Stage(space):
+    column:
+        padding space
+
+page Home:
+    use Stage("Large")
+'''
+
+        with self.assertRaisesRegex(
+            SyntaxError, "Invalid parameter type"
+        ):
+            compile_source(source)
+
+    def test_invalid_alignment_parameter(self):
+
+        source = '''
+component Stage(direction):
+    column:
+        align direction
+
+page Home:
+    use Stage(banana)
+'''
+
+        with self.assertRaisesRegex(
+            SyntaxError, "Invalid alignment"
+        ):
+            compile_source(source)
+
+    def test_invalid_justification_parameter(self):
+
+        source = '''
+component Stage(direction):
+    row:
+        justify direction
+
+page Home:
+    use Stage(banana)
+'''
+
+        with self.assertRaisesRegex(
+            SyntaxError, "Invalid justification"
+        ):
+            compile_source(source)
+
+    def test_parameter_html_escaping(self):
+
+        source = '''
+component Message(content):
+    text content
+
+page Home:
+    use Message("<script>")
+'''
+
+        html = compile_source(source)
+
+        self.assertIn("&lt;script&gt;", html)
+        self.assertNotIn("<script>", html)
+
 
     def test_repeated_component(self):
 
