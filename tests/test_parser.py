@@ -5,6 +5,106 @@ from parser import Parser
 
 class TestParser(unittest.TestCase):
 
+    def test_content_parameter_reference(self):
+
+        source = '''
+component Stage(name):
+    heading name
+'''
+
+        ast = Parser(tokenize(source)).parse()
+
+        self.assertEqual(
+            ast[0]["children"][0]["value"],
+            ("PARAMETER", "name")
+        )
+
+    def test_numeric_parameter_reference(self):
+
+        source = '''
+component Stage(space):
+    column:
+        padding space
+'''
+
+        ast = Parser(tokenize(source)).parse()
+
+        self.assertEqual(
+            ast[0]["children"][0]["properties"]["padding"],
+            ("PARAMETER", "space")
+        )
+
+    def test_color_parameter_reference(self):
+
+        source = '''
+component Stage(shade):
+    column:
+        background shade
+'''
+
+        ast = Parser(tokenize(source)).parse()
+
+        self.assertEqual(
+            ast[0]["children"][0]["properties"]["background"],
+            ("PARAMETER", "shade")
+        )
+
+    def test_alignment_parameter_reference(self):
+
+        source = '''
+component Stage(direction):
+    column:
+        align direction
+'''
+
+        ast = Parser(tokenize(source)).parse()
+
+        self.assertEqual(
+            ast[0]["children"][0]["properties"]["align"],
+            ("PARAMETER", "direction")
+        )
+
+    def test_parameter_forwarding(self):
+
+        source = '''
+component Header(title):
+    use Title(title)
+'''
+
+        ast = Parser(tokenize(source)).parse()
+
+        self.assertEqual(
+            ast[0]["children"][0]["arguments"],
+            [("PARAMETER", "title")]
+        )
+
+    def test_parameter_scope_isolation(self):
+
+        source = '''
+component Stage(name):
+    heading name
+
+page Home:
+    heading name
+'''
+
+        with self.assertRaises(SyntaxError):
+            Parser(tokenize(source)).parse()
+
+    def test_literal_not_parameter(self):
+
+        source = '''
+component Stage(name):
+    heading "name"
+'''
+
+        ast = Parser(tokenize(source)).parse()
+
+        self.assertEqual(
+            ast[0]["children"][0]["value"],
+            "name"
+        )
+
 
     def test_single_argument(self):
 

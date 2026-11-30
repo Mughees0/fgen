@@ -44,7 +44,16 @@ class Parser:
                     f"Invalid argument: {token[1]}"
                 )
 
-            arguments.append(token)
+            if (
+                token[0] == "IDENTIFIER"
+                and token[1] in self.parameters
+            ):
+                arguments.append(
+                    ("PARAMETER", token[1])
+                )
+
+            else:
+                arguments.append(token)
 
             self.advance()
 
@@ -91,6 +100,7 @@ class Parser:
         return parameters
 
     def __init__(self, tokens):
+        self.parameters = set()
         self.tokens = tokens
         self.position = 0
         
@@ -159,7 +169,7 @@ class Parser:
 
         # Read content
         elif keyword in CONTENT:
-            node["value"] = self.expect("STRING")[1]
+            node["value"] = self.parse_value("STRING")
 
         # Check for a nested block
         if self.current()[0] == "COLON":
@@ -219,7 +229,7 @@ class Parser:
 
         name = self.expect("KEYWORD")[1]
         expected_type = PROPERTIES[name]
-        value = self.expect(expected_type)[1]
+        value = self.parse_value(expected_type)
 
         if name in node["properties"]:
             raise SyntaxError(f"Duplicate property: {name}")
@@ -230,13 +240,23 @@ class Parser:
                     f"{name} requires a layout container"
                 )
 
-        if name == "align":
-            if value not in {"start", "center", "end", "stretch"}:
-                raise SyntaxError(f"Invalid alignment: {value}")
+        if not isinstance(value, tuple):
 
-        if name == "justify":
-            if value not in {"start", "center", "end", "between"}:
-                raise SyntaxError(f"Invalid justification: {value}")
+            if name == "align":
+                if value not in {
+                    "start", "center", "end", "stretch"
+                }:
+                    raise SyntaxError(
+                        f"Invalid alignment: {value}"
+                    )
+
+            if name == "justify":
+                if value not in {
+                    "start", "center", "end", "between"
+                }:
+                    raise SyntaxError(
+                        f"Invalid justification: {value}"
+                    )
 
         node["properties"][name] = value
 
@@ -265,7 +285,15 @@ class Parser:
         self.expect("NEWLINE")
         self.expect("INDENT")
 
-        self.parse_block(node)
+        previous_parameters = self.parameters
+
+        self.parameters = set(parameters)
+
+        try:
+            self.parse_block(node)
+
+        finally:
+            self.parameters = previous_parameters
 
         self.expect("DEDENT")
 
@@ -291,3 +319,17 @@ class Parser:
             "properties": {},
             "children": []
         }
+
+    def parse_value(self, expected_type):
+
+        token = self.current()
+
+        if (
+            token[0] == "IDENTIFIER"
+            and token[1] in self.parameters
+        ):
+            self.advance()
+
+            return ("PARAMETER", token[1])
+
+        return self.expect(expected_type)[1]
