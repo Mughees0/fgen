@@ -1,0 +1,160 @@
+CONTAINERS = {"page", "column", "row"}
+
+CONTENT = {"heading", "text", "button"}
+
+PROPERTIES = {
+    "size": "NUMBER",
+    "width": "NUMBER",
+    "height": "NUMBER",
+    "padding": "NUMBER",
+    "spacing": "NUMBER",
+    "rounded": "NUMBER",
+    "color": "IDENTIFIER",
+    "background": "IDENTIFIER",
+    "align": "IDENTIFIER",
+    "justify": "IDENTIFIER"
+}
+
+
+class Parser:
+
+    def __init__(self, tokens):
+        self.tokens = tokens
+        self.position = 0
+        
+
+    def current(self):
+        return self.tokens[self.position]
+    
+
+    def advance(self):
+        token = self.current()
+        self.position += 1
+        return token
+    
+
+    def expect(self, token_type):
+
+        token = self.current()
+
+        if token[0] != token_type:
+            raise SyntaxError(
+                f"Expected {token_type}, got {token}"
+            )
+
+        return self.advance()
+
+
+    def parse(self):
+
+        document = []
+
+        while self.current()[0] != "EOF":
+
+            element = self.parse_element(root=True)
+            document.append(element)
+
+        return document
+    
+
+    def parse_element(self, root=False):
+
+        keyword = self.expect("KEYWORD")[1]
+
+        if keyword not in CONTAINERS | CONTENT:
+            raise SyntaxError(f"Invalid element: {keyword}")
+
+        node = {
+            "type": keyword,
+            "value": None,
+            "properties": {},
+            "children": []
+        }
+
+        # Read page name
+        if keyword == "page":
+
+            if not root:
+                raise SyntaxError("Page cannot be nested")
+
+            node["value"] = self.expect("IDENTIFIER")[1]
+
+        # Read content
+        elif keyword in CONTENT:
+            node["value"] = self.expect("STRING")[1]
+
+        # Check for a nested block
+        if self.current()[0] == "COLON":
+
+            self.advance()
+            self.expect("NEWLINE")
+            self.expect("INDENT")
+
+            self.parse_block(node)
+
+            self.expect("DEDENT")
+
+        else:
+
+            if keyword in CONTAINERS:
+                raise SyntaxError(
+                    f"{keyword} requires a block"
+                )
+
+            self.expect("NEWLINE")
+
+        return node
+    
+
+    def parse_block(self, node):
+
+        while self.current()[0] != "DEDENT":
+
+            token = self.current()
+
+            if token[0] == "EOF":
+                raise SyntaxError("Unclosed block")
+
+            # Handle properties
+            if token[0] == "KEYWORD" and token[1] in PROPERTIES:
+
+                self.parse_property(node)
+
+            # Handle child elements
+            else:
+
+                if node["type"] in CONTENT:
+                    raise SyntaxError(
+                        "Content elements cannot contain children"
+                    )
+
+                child = self.parse_element()
+                node["children"].append(child)
+
+
+    def parse_property(self, node):
+
+        name = self.expect("KEYWORD")[1]
+        expected_type = PROPERTIES[name]
+        value = self.expect(expected_type)[1]
+
+        if name in node["properties"]:
+            raise SyntaxError(f"Duplicate property: {name}")
+
+        if name in {"align", "justify", "spacing"}:
+            if node["type"] not in CONTAINERS:
+                raise SyntaxError(
+                    f"{name} requires a layout container"
+                )
+
+        if name == "align":
+            if value not in {"start", "center", "end", "stretch"}:
+                raise SyntaxError(f"Invalid alignment: {value}")
+
+        if name == "justify":
+            if value not in {"start", "center", "end", "between"}:
+                raise SyntaxError(f"Invalid justification: {value}")
+
+        node["properties"][name] = value
+
+        self.expect("NEWLINE")

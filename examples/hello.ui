@@ -1,0 +1,26 @@
+page Home:
+    background whitesmoke
+    padding 40
+    spacing 24
+    align center
+    justify center
+
+    heading "Hello World":
+        size 40
+        color navy
+
+    text "My own frontend language":
+        size 20
+
+    row:
+        spacing 16
+
+        button "Continue":
+            background navy
+            color white
+            rounded 8
+            padding 12
+
+        button "Cancel":
+            rounded 8
+            padding 12
