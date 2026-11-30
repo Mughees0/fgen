@@ -1,5 +1,5 @@
 import unittest
-from lexer import tokenize
+from lexer import Token, tokenize
 
 
 class TestLexer(unittest.TestCase):
@@ -9,10 +9,10 @@ class TestLexer(unittest.TestCase):
         source = 'heading "Hello"'
 
         expected = [
-            ("KEYWORD", "heading"),
-            ("STRING", "Hello"),
-            ("NEWLINE", "\n"),
-            ("EOF", None)
+            Token("KEYWORD", "heading", 1, 1),
+            Token("STRING", "Hello", 1, 9),
+            Token("NEWLINE", "\n", 1, 16),
+            Token("EOF", None, 1, 16)
         ]
 
         self.assertEqual(tokenize(source), expected)
@@ -21,7 +21,7 @@ class TestLexer(unittest.TestCase):
 
         tokens = tokenize("size 32")
 
-        self.assertIn(("NUMBER", 32), tokens)
+        self.assertIn(Token("NUMBER", 32, 1, 6), tokens)
 
     def test_indentation(self):
 
@@ -29,8 +29,8 @@ class TestLexer(unittest.TestCase):
 
         tokens = tokenize(source)
 
-        self.assertIn(("INDENT", 4), tokens)
-        self.assertIn(("DEDENT", 0), tokens)
+        self.assertIn(Token("INDENT", 4, 2, 5), tokens)
+        self.assertIn(Token("DEDENT", 0, 2, 20), tokens)
 
     def test_invalid_indentation(self):
 

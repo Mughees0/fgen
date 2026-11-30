@@ -1,3 +1,6 @@
+from lexer import syntax_error
+
+
 CONTAINERS = {"page", "column", "row"}
 
 CONTENT = {"heading", "text", "button"}
@@ -14,6 +17,10 @@ PROPERTIES = {
     "align": "IDENTIFIER",
     "justify": "IDENTIFIER"
 }
+
+
+def _error(message, token):
+    return syntax_error(message, token.line, token.column)
 
 
 class Parser:
@@ -37,10 +44,9 @@ class Parser:
 
         token = self.current()
 
-        if token[0] != token_type:
-            raise SyntaxError(
-                f"Expected {token_type}, got {token}"
-            )
+        if token.kind != token_type:
+            found = f"{token.kind} {token.value!r}" if token.value is not None else token.kind
+            raise _error(f"Expected {token_type}, got {found}", token)
 
         return self.advance()
 
@@ -49,7 +55,7 @@ class Parser:
 
         document = []
 
-        while self.current()[0] != "EOF":
+        while self.current().kind != "EOF":
 
             element = self.parse_element(root=True)
             document.append(element)
@@ -59,10 +65,11 @@ class Parser:
 
     def parse_element(self, root=False):
 
-        keyword = self.expect("KEYWORD")[1]
+        element = self.expect("KEYWORD")
+        keyword = element.value
 
         if keyword not in CONTAINERS | CONTENT:
-            raise SyntaxError(f"Invalid element: {keyword}")
+            raise _error(f"Invalid element: {keyword}", element)
 
         node = {
             "type": keyword,
@@ -75,16 +82,16 @@ class Parser:
         if keyword == "page":
 
             if not root:
-                raise SyntaxError("Page cannot be nested")
+                raise _error("Page cannot be nested", element)
 
-            node["value"] = self.expect("IDENTIFIER")[1]
+            node["value"] = self.expect("IDENTIFIER").value
 
         # Read content
         elif keyword in CONTENT:
-            node["value"] = self.expect("STRING")[1]
+            node["value"] = self.expect("STRING").value
 
         # Check for a nested block
-        if self.current()[0] == "COLON":
+        if self.current().kind == "COLON":
 
             self.advance()
             self.expect("NEWLINE")
@@ -97,9 +104,7 @@ class Parser:
         else:
 
             if keyword in CONTAINERS:
-                raise SyntaxError(
-                    f"{keyword} requires a block"
-                )
+                raise _error(f"{keyword} requires a block", self.current())
 
             self.expect("NEWLINE")
 
@@ -108,15 +113,15 @@ class Parser:
 
     def parse_block(self, node):
 
-        while self.current()[0] != "DEDENT":
+        while self.current().kind != "DEDENT":
 
             token = self.current()
 
-            if token[0] == "EOF":
-                raise SyntaxError("Unclosed block")
+            if token.kind == "EOF":
+                raise _error("Unclosed block", token)
 
             # Handle properties
-            if token[0] == "KEYWORD" and token[1] in PROPERTIES:
+            if token.kind == "KEYWORD" and token.value in PROPERTIES:
 
                 self.parse_property(node)
 
@@ -124,9 +129,7 @@ class Parser:
             else:
 
                 if node["type"] in CONTENT:
-                    raise SyntaxError(
-                        "Content elements cannot contain children"
-                    )
+                    raise _error("Content elements cannot contain children", token)
 
                 child = self.parse_element()
                 node["children"].append(child)
@@ -134,26 +137,26 @@ class Parser:
 
     def parse_property(self, node):
 
-        name = self.expect("KEYWORD")[1]
+        property_token = self.expect("KEYWORD")
+        name = property_token.value
         expected_type = PROPERTIES[name]
-        value = self.expect(expected_type)[1]
+        value_token = self.expect(expected_type)
+        value = value_token.value
 
         if name in node["properties"]:
-            raise SyntaxError(f"Duplicate property: {name}")
+            raise _error(f"Duplicate property: {name}", property_token)
 
         if name in {"align", "justify", "spacing"}:
             if node["type"] not in CONTAINERS:
-                raise SyntaxError(
-                    f"{name} requires a layout container"
-                )
+                raise _error(f"{name} requires a layout container", property_token)
 
         if name == "align":
             if value not in {"start", "center", "end", "stretch"}:
-                raise SyntaxError(f"Invalid alignment: {value}")
+                raise _error(f"Invalid alignment: {value}", value_token)
 
         if name == "justify":
             if value not in {"start", "center", "end", "between"}:
-                raise SyntaxError(f"Invalid justification: {value}")
+                raise _error(f"Invalid justification: {value}", value_token)
 
         node["properties"][name] = value
 

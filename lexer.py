@@ -1,3 +1,19 @@
+from __future__ import annotations
+
+from typing import NamedTuple
+
+
+class Token(NamedTuple):
+    kind: str
+    value: str | int | None
+    line: int
+    column: int
+
+
+def syntax_error(message: str, line: int, column: int) -> SyntaxError:
+    return SyntaxError(f"{message} at line {line}, column {column}")
+
+
 KEYWORDS = {
     "page",
     "heading",
@@ -30,6 +46,11 @@ def tokenize(source):
 
     tokens = []
     i = 0
+    line = 1
+    line_start = 0
+
+    def emit(kind, value, offset):
+        tokens.append(Token(kind, value, line, offset - line_start + 1))
 
     while i < len(source):
         if at_line_start:
@@ -47,11 +68,13 @@ def tokenize(source):
 
             # Reject tabs in indentation
             if source[i] == "\t":
-                raise SyntaxError("Use spaces instead of tabs")
+                raise syntax_error("Use spaces instead of tabs", line, i - line_start + 1)
 
             # Ignore empty lines
             if source[i] == "\n":
                 i += 1
+                line += 1
+                line_start = i
                 continue
 
             current_indent = indent_stack[-1]
@@ -60,20 +83,20 @@ def tokenize(source):
             if spaces > current_indent:
 
                 if spaces != current_indent + 4:
-                    raise SyntaxError("Expected four spaces")
+                    raise syntax_error("Expected four spaces", line, i - line_start + 1)
 
                 indent_stack.append(spaces)
-                tokens.append(("INDENT", spaces))
+                emit("INDENT", spaces, i)
 
             # Exit indentation levels
             elif spaces < current_indent:
 
                 if spaces not in indent_stack:
-                    raise SyntaxError("Invalid indentation")
+                    raise syntax_error("Invalid indentation", line, i - line_start + 1)
 
                 while spaces < indent_stack[-1]:
                     indent_stack.pop()
-                    tokens.append(("DEDENT", indent_stack[-1]))
+                    emit("DEDENT", indent_stack[-1], i)
 
             at_line_start = False
 
@@ -85,8 +108,10 @@ def tokenize(source):
 
         # Recognize newlines
         elif char == "\n":
-            tokens.append(("NEWLINE", "\n"))
+            emit("NEWLINE", "\n", i)
             i += 1
+            line += 1
+            line_start = i
             at_line_start = True
 
         # Recognize words
@@ -102,9 +127,9 @@ def tokenize(source):
             word = source[start:i]
 
             if word in KEYWORDS:
-                tokens.append(("KEYWORD", word))
+                emit("KEYWORD", word, start)
             else:
-                tokens.append(("IDENTIFIER", word))
+                emit("IDENTIFIER", word, start)
 
         # Recognize strings
         elif char == '"':
@@ -116,10 +141,10 @@ def tokenize(source):
                 i += 1
 
             if i == len(source) or source[i] == "\n":
-                raise SyntaxError("Unclosed string")
+                raise syntax_error("Unclosed string", line, start - line_start)
 
             value = source[start:i]
-            tokens.append(("STRING", value))
+            emit("STRING", value, start - 1)
 
             i += 1
 
@@ -132,27 +157,27 @@ def tokenize(source):
                 i += 1
 
             value = int(source[start:i])
-            tokens.append(("NUMBER", value))
+            emit("NUMBER", value, start)
 
         # Recognize colons
         elif char == ":":
-            tokens.append(("COLON", ":"))
+            emit("COLON", ":", i)
             i += 1
 
         # Reject unknown characters
         else:
-            raise SyntaxError(
-                f"Unexpected character: {char}"
+            raise syntax_error(
+                f"Unexpected character: {char}", line, i - line_start + 1
             )
     # Ensure the final instruction ends with a newline
-    if tokens and tokens[-1][0] != "NEWLINE":
-        tokens.append(("NEWLINE", "\n"))
+    if tokens and tokens[-1].kind != "NEWLINE":
+        emit("NEWLINE", "\n", i)
 
     # Close remaining indentation levels
     while len(indent_stack) > 1:
         indent_stack.pop()
-        tokens.append(("DEDENT", indent_stack[-1]))
+        emit("DEDENT", indent_stack[-1], i)
 
-    tokens.append(("EOF", None))
+    emit("EOF", None, i)
 
     return tokens
