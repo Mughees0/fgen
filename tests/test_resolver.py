@@ -1,16 +1,146 @@
 import unittest
 
-from resolver import resolve_components
 from lexer import tokenize
 from parser import Parser
 from resolver import (
     collect_components,
     validate_components,
-    build_dependency_graph
+    build_dependency_graph,
+    bind_arguments,
+    resolve_components
 )
 
 
 class TestResolver(unittest.TestCase):
+
+
+    def test_argument_binding(self):
+
+        component = {
+            "value": "Stage",
+            "parameters": ["name", "shade", "space"]
+        }
+
+        arguments = [
+            ("STRING", "Lexer"),
+            ("IDENTIFIER", "navy"),
+            ("NUMBER", 20)
+        ]
+
+        bindings = bind_arguments(
+            component, arguments
+        )
+
+        self.assertEqual(
+            bindings,
+            {
+                "name": ("STRING", "Lexer"),
+                "shade": ("IDENTIFIER", "navy"),
+                "space": ("NUMBER", 20)
+            }
+        )
+
+    def test_missing_arguments(self):
+
+        component = {
+            "value": "Stage",
+            "parameters": ["name"]
+        }
+
+        with self.assertRaisesRegex(
+            SyntaxError,
+            "Component Stage expects 1 arguments, got 0"
+        ):
+            bind_arguments(component, [])
+
+    def test_excess_arguments(self):
+
+        component = {
+            "value": "Arrow",
+            "parameters": []
+        }
+
+        with self.assertRaises(SyntaxError):
+            bind_arguments(
+                component,
+                [("STRING", "Extra")]
+            )
+
+    def test_parameterless_binding(self):
+
+        component = {
+            "value": "Arrow",
+            "parameters": []
+        }
+
+        self.assertEqual(
+            bind_arguments(component, []),
+            {}
+        )
+
+    def test_forwarded_argument_binding(self):
+
+        component = {
+            "value": "Title",
+            "parameters": ["name"]
+        }
+
+        parent_bindings = {
+            "title": ("STRING", "Welcome")
+        }
+
+        bindings = bind_arguments(
+            component,
+            [("PARAMETER", "title")],
+            parent_bindings
+        )
+
+        self.assertEqual(
+            bindings,
+            {"name": ("STRING", "Welcome")}
+        )
+
+    def test_undefined_forwarded_parameter(self):
+
+        component = {
+            "value": "Title",
+            "parameters": ["name"]
+        }
+
+        with self.assertRaisesRegex(
+            SyntaxError, "Undefined parameter: title"
+        ):
+            bind_arguments(
+                component,
+                [("PARAMETER", "title")]
+            )
+
+    def test_independent_bindings(self):
+
+        component = {
+            "value": "Stage",
+            "parameters": ["name"]
+        }
+
+        first = bind_arguments(
+            component,
+            [("STRING", "Lexer")]
+        )
+
+        second = bind_arguments(
+            component,
+            [("STRING", "Parser")]
+        )
+
+        self.assertEqual(
+            first["name"], ("STRING", "Lexer")
+        )
+
+        self.assertEqual(
+            second["name"], ("STRING", "Parser")
+        )
+
+        self.assertIsNot(first, second)
 
     def test_independent_component_instances(self):
 

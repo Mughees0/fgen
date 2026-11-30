@@ -163,3 +163,51 @@ def resolve_components(ast):
     )
 
     return expanded_ast
+
+def resolve_argument(argument, bindings):
+
+    token_type, value = argument
+
+    if token_type == "PARAMETER":
+
+        if value not in bindings:
+            raise SyntaxError(
+                f"Undefined parameter: {value}"
+            )
+
+        return bindings[value]
+
+    return argument
+
+def bind_arguments(
+    component,
+    arguments,
+    parent_bindings=None
+):
+
+    if parent_bindings is None:
+        parent_bindings = {}
+
+    name = component["value"]
+
+    parameters = component.get("parameters", [])
+
+    if len(parameters) != len(arguments):
+        raise SyntaxError(
+            f"Component {name} expects "
+            f"{len(parameters)} arguments, "
+            f"got {len(arguments)}"
+        )
+
+    bindings = {}
+
+    for parameter, argument in zip(
+        parameters, arguments
+    ):
+
+        bindings[parameter] = resolve_argument(
+            argument,
+            parent_bindings
+        )
+
+    return bindings
