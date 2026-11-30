@@ -61,6 +61,12 @@ class Parser:
 
         keyword = self.expect("KEYWORD")[1]
 
+        if keyword == "component":
+            return self.parse_component(root)
+
+        if keyword == "use":
+            return self.parse_usage()
+
         if keyword not in CONTAINERS | CONTENT:
             raise SyntaxError(f"Invalid element: {keyword}")
 
@@ -118,6 +124,11 @@ class Parser:
             # Handle properties
             if token[0] == "KEYWORD" and token[1] in PROPERTIES:
 
+                if node["type"] == "component":
+                    raise SyntaxError(
+                        "Component properties must belong to elements"
+                    )
+
                 self.parse_property(node)
 
             # Handle child elements
@@ -158,3 +169,48 @@ class Parser:
         node["properties"][name] = value
 
         self.expect("NEWLINE")
+
+
+    def parse_component(self, root):
+
+        if not root:
+            raise SyntaxError(
+                "Components must be declared at the top level"
+            )
+
+        name = self.expect("IDENTIFIER")[1]
+
+        node = {
+            "type": "component",
+            "value": name,
+            "properties": {},
+            "children": []
+        }
+
+        self.expect("COLON")
+        self.expect("NEWLINE")
+        self.expect("INDENT")
+
+        self.parse_block(node)
+
+        self.expect("DEDENT")
+
+        if not node["children"]:
+            raise SyntaxError(
+                "Components must contain at least one element"
+            )
+
+        return node
+
+    def parse_usage(self):
+
+        name = self.expect("IDENTIFIER")[1]
+
+        self.expect("NEWLINE")
+
+        return {
+            "type": "use",
+            "value": name,
+            "properties": {},
+            "children": []
+        }

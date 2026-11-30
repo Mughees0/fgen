@@ -1,0 +1,14 @@
+component Arrow:
+    row:
+        justify center
+
+        text "↓":
+            size 24
+            color slategray
+
+page Home:
+    text "Source code"
+    use Arrow
+    text "Lexer"
+    use Arrow
+    text "Parser"

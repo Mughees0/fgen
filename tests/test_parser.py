@@ -89,3 +89,102 @@ heading "Hello":
 
         with self.assertRaises(SyntaxError):
             Parser(tokenize(source)).parse()
+
+    def test_component_definition(self):
+
+        source = '''
+component Arrow:
+    text "↓"
+'''
+
+        ast = Parser(tokenize(source)).parse()
+
+        self.assertEqual(ast[0]["type"], "component")
+        self.assertEqual(ast[0]["value"], "Arrow")
+        self.assertEqual(
+            ast[0]["children"][0]["type"], "text"
+        )
+
+    def test_component_usage(self):
+
+        source = '''
+page Home:
+    use Arrow
+'''
+
+        ast = Parser(tokenize(source)).parse()
+
+        usage = ast[0]["children"][0]
+
+        self.assertEqual(usage["type"], "use")
+        self.assertEqual(usage["value"], "Arrow")
+
+    def test_forward_reference(self):
+
+        source = '''
+page Home:
+    use Arrow
+
+component Arrow:
+    text "↓"
+'''
+
+        ast = Parser(tokenize(source)).parse()
+
+        self.assertEqual(ast[0]["type"], "page")
+        self.assertEqual(ast[1]["type"], "component")
+
+    def test_component_using_component(self):
+
+        source = '''
+component Header:
+    use Logo
+    text "Welcome"
+'''
+
+        ast = Parser(tokenize(source)).parse()
+
+        self.assertEqual(
+            ast[0]["children"][0]["type"], "use"
+        )
+
+    def test_nested_component(self):
+
+        source = '''
+page Home:
+    component Arrow:
+        text "↓"
+'''
+
+        with self.assertRaises(SyntaxError):
+            Parser(tokenize(source)).parse()
+
+    def test_invalid_component_property(self):
+
+        source = '''
+component Arrow:
+    color blue
+    text "↓"
+'''
+
+        with self.assertRaises(SyntaxError):
+            Parser(tokenize(source)).parse()
+
+    def test_invalid_usage_block(self):
+
+        source = '''
+use Arrow:
+    size 24
+'''
+
+        with self.assertRaises(SyntaxError):
+            Parser(tokenize(source)).parse()
+
+
+
+    def test_component_without_body(self):
+
+        source = "component Arrow:"
+
+        with self.assertRaises(SyntaxError):
+            Parser(tokenize(source)).parse()
