@@ -1,3 +1,6 @@
+from lexer import syntax_error
+
+
 CONTAINERS = {"page", "column", "row"}
 
 CONTENT = {"heading", "text", "button"}
@@ -16,18 +19,22 @@ PROPERTIES = {
 }
 
 
+def _error(message, token):
+    return syntax_error(message, token.line, token.column)
+
+
 class Parser:
 
     def parse_arguments(self):
 
         arguments = []
 
-        if self.current()[0] != "LPAREN":
+        if self.current().kind != "LPAREN":
             return arguments
 
         self.expect("LPAREN")
 
-        if self.current()[0] == "RPAREN":
+        if self.current().kind == "RPAREN":
             self.advance()
             return arguments
 
@@ -35,29 +42,27 @@ class Parser:
 
             token = self.current()
 
-            if token[0] not in {
+            if token.kind not in {
                 "STRING",
                 "NUMBER",
                 "IDENTIFIER"
             }:
-                raise SyntaxError(
-                    f"Invalid argument: {token[1]}"
-                )
+                raise _error(f"Invalid argument: {token.value}", token)
 
             if (
-                token[0] == "IDENTIFIER"
-                and token[1] in self.parameters
+                token.kind == "IDENTIFIER"
+                and token.value in self.parameters
             ):
                 arguments.append(
-                    ("PARAMETER", token[1])
+                    ("PARAMETER", token.value)
                 )
 
             else:
-                arguments.append(token)
+                arguments.append((token.kind, token.value))
 
             self.advance()
 
-            if self.current()[0] != "COMMA":
+            if self.current().kind != "COMMA":
                 break
 
             self.advance()
@@ -70,27 +75,26 @@ class Parser:
 
         parameters = []
 
-        if self.current()[0] != "LPAREN":
+        if self.current().kind != "LPAREN":
             return parameters
 
         self.expect("LPAREN")
 
-        if self.current()[0] == "RPAREN":
+        if self.current().kind == "RPAREN":
             self.advance()
             return parameters
 
         while True:
 
-            name = self.expect("IDENTIFIER")[1]
+            parameter = self.expect("IDENTIFIER")
+            name = parameter.value
 
             if name in parameters:
-                raise SyntaxError(
-                    f"Duplicate parameter: {name}"
-                )
+                raise _error(f"Duplicate parameter: {name}", parameter)
 
             parameters.append(name)
 
-            if self.current()[0] != "COMMA":
+            if self.current().kind != "COMMA":
                 break
 
             self.advance()
@@ -119,10 +123,9 @@ class Parser:
 
         token = self.current()
 
-        if token[0] != token_type:
-            raise SyntaxError(
-                f"Expected {token_type}, got {token}"
-            )
+        if token.kind != token_type:
+            found = f"{token.kind} {token.value!r}" if token.value is not None else token.kind
+            raise _error(f"Expected {token_type}, got {found}", token)
 
         return self.advance()
 
@@ -131,7 +134,7 @@ class Parser:
 
         document = []
 
-        while self.current()[0] != "EOF":
+        while self.current().kind != "EOF":
 
             element = self.parse_element(root=True)
             document.append(element)
@@ -141,16 +144,17 @@ class Parser:
 
     def parse_element(self, root=False):
 
-        keyword = self.expect("KEYWORD")[1]
+        element = self.expect("KEYWORD")
+        keyword = element.value
 
         if keyword == "component":
-            return self.parse_component(root)
+            return self.parse_component(root, element)
 
         if keyword == "use":
             return self.parse_usage()
 
         if keyword not in CONTAINERS | CONTENT:
-            raise SyntaxError(f"Invalid element: {keyword}")
+            raise _error(f"Invalid element: {keyword}", element)
 
         node = {
             "type": keyword,
@@ -163,16 +167,16 @@ class Parser:
         if keyword == "page":
 
             if not root:
-                raise SyntaxError("Page cannot be nested")
+                raise _error("Page cannot be nested", element)
 
-            node["value"] = self.expect("IDENTIFIER")[1]
+            node["value"] = self.expect("IDENTIFIER").value
 
         # Read content
         elif keyword in CONTENT:
             node["value"] = self.parse_value("STRING")
 
         # Check for a nested block
-        if self.current()[0] == "COLON":
+        if self.current().kind == "COLON":
 
             self.advance()
             self.expect("NEWLINE")
@@ -185,9 +189,7 @@ class Parser:
         else:
 
             if keyword in CONTAINERS:
-                raise SyntaxError(
-                    f"{keyword} requires a block"
-                )
+                raise _error(f"{keyword} requires a block", self.current())
 
             self.expect("NEWLINE")
 
@@ -196,20 +198,18 @@ class Parser:
 
     def parse_block(self, node):
 
-        while self.current()[0] != "DEDENT":
+        while self.current().kind != "DEDENT":
 
             token = self.current()
 
-            if token[0] == "EOF":
-                raise SyntaxError("Unclosed block")
+            if token.kind == "EOF":
+                raise _error("Unclosed block", token)
 
             # Handle properties
-            if token[0] == "KEYWORD" and token[1] in PROPERTIES:
+            if token.kind == "KEYWORD" and token.value in PROPERTIES:
 
                 if node["type"] == "component":
-                    raise SyntaxError(
-                        "Component properties must belong to elements"
-                    )
+                    raise _error("Component properties must belong to elements", token)
 
                 self.parse_property(node)
 
@@ -217,9 +217,7 @@ class Parser:
             else:
 
                 if node["type"] in CONTENT:
-                    raise SyntaxError(
-                        "Content elements cannot contain children"
-                    )
+                    raise _error("Content elements cannot contain children", token)
 
                 child = self.parse_element()
                 node["children"].append(child)
@@ -227,18 +225,18 @@ class Parser:
 
     def parse_property(self, node):
 
-        name = self.expect("KEYWORD")[1]
+        property_token = self.expect("KEYWORD")
+        name = property_token.value
         expected_type = PROPERTIES[name]
+        value_token = self.current()
         value = self.parse_value(expected_type)
 
         if name in node["properties"]:
-            raise SyntaxError(f"Duplicate property: {name}")
+            raise _error(f"Duplicate property: {name}", property_token)
 
         if name in {"align", "justify", "spacing"}:
             if node["type"] not in CONTAINERS:
-                raise SyntaxError(
-                    f"{name} requires a layout container"
-                )
+                raise _error(f"{name} requires a layout container", property_token)
 
         if not isinstance(value, tuple):
 
@@ -246,31 +244,25 @@ class Parser:
                 if value not in {
                     "start", "center", "end", "stretch"
                 }:
-                    raise SyntaxError(
-                        f"Invalid alignment: {value}"
-                    )
+                    raise _error(f"Invalid alignment: {value}", value_token)
 
             if name == "justify":
                 if value not in {
                     "start", "center", "end", "between"
                 }:
-                    raise SyntaxError(
-                        f"Invalid justification: {value}"
-                    )
+                    raise _error(f"Invalid justification: {value}", value_token)
 
         node["properties"][name] = value
 
         self.expect("NEWLINE")
 
 
-    def parse_component(self, root):
+    def parse_component(self, root, element):
 
         if not root:
-            raise SyntaxError(
-                "Components must be declared at the top level"
-            )
+            raise _error("Components must be declared at the top level", element)
 
-        name = self.expect("IDENTIFIER")[1]
+        name = self.expect("IDENTIFIER").value
         parameters = self.parse_parameters()
 
         node = {
@@ -298,15 +290,13 @@ class Parser:
         self.expect("DEDENT")
 
         if not node["children"]:
-            raise SyntaxError(
-                "Components must contain at least one element"
-            )
+            raise _error("Components must contain at least one element", element)
 
         return node
 
     def parse_usage(self):
 
-        name = self.expect("IDENTIFIER")[1]
+        name = self.expect("IDENTIFIER").value
 
         arguments = self.parse_arguments()
 
@@ -325,11 +315,11 @@ class Parser:
         token = self.current()
 
         if (
-            token[0] == "IDENTIFIER"
-            and token[1] in self.parameters
+            token.kind == "IDENTIFIER"
+            and token.value in self.parameters
         ):
             self.advance()
 
-            return ("PARAMETER", token[1])
+            return ("PARAMETER", token.value)
 
-        return self.expect(expected_type)[1]
+        return self.expect(expected_type).value

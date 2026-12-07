@@ -1,8 +1,53 @@
 import unittest
-from lexer import tokenize
+from lexer import Token, tokenize
 
 
 class TestLexer(unittest.TestCase):
+
+    def test_heading(self):
+
+        source = 'heading "Hello"'
+
+        expected = [
+            Token("KEYWORD", "heading", 1, 1),
+            Token("STRING", "Hello", 1, 9),
+            Token("NEWLINE", "\n", 1, 16),
+            Token("EOF", None, 1, 16)
+        ]
+
+        self.assertEqual(tokenize(source), expected)
+
+    def test_number(self):
+
+        tokens = tokenize("size 32")
+
+        self.assertIn(Token("NUMBER", 32, 1, 6), tokens)
+
+    def test_indentation(self):
+
+        source = 'column:\n    heading "Hello"'
+
+        tokens = tokenize(source)
+
+        self.assertIn(Token("INDENT", 4, 2, 5), tokens)
+        self.assertIn(Token("DEDENT", 0, 2, 20), tokens)
+
+    def test_invalid_indentation(self):
+
+        source = 'column:\n  heading "Hello"'
+
+        with self.assertRaises(SyntaxError):
+            tokenize(source)
+
+    def test_unclosed_string(self):
+
+        with self.assertRaises(SyntaxError):
+            tokenize('heading "Hello')
+
+    def test_unexpected_character(self):
+
+        with self.assertRaises(SyntaxError):
+            tokenize("@")
 
     def test_component_parameters(self):
 
@@ -21,7 +66,7 @@ class TestLexer(unittest.TestCase):
             ("EOF", None)
         ]
 
-        self.assertEqual(tokens, expected)
+        self.assertEqual([token[:2] for token in tokens], expected)
 
     def test_component_arguments(self):
 
@@ -41,7 +86,7 @@ class TestLexer(unittest.TestCase):
             ("EOF", None)
         ]
 
-        self.assertEqual(tokens, expected)
+        self.assertEqual([token[:2] for token in tokens], expected)
 
     def test_empty_argument_list(self):
 
@@ -56,7 +101,7 @@ class TestLexer(unittest.TestCase):
             ("EOF", None)
         ]
 
-        self.assertEqual(tokens, expected)
+        self.assertEqual([token[:2] for token in tokens], expected)
 
     def test_punctuation_inside_string(self):
 
@@ -64,53 +109,8 @@ class TestLexer(unittest.TestCase):
 
         self.assertIn(
             ("STRING", "Hello, World (Fgen)"),
-            tokens
+            [token[:2] for token in tokens]
         )
-
-    def test_heading(self):
-
-        source = 'heading "Hello"'
-
-        expected = [
-            ("KEYWORD", "heading"),
-            ("STRING", "Hello"),
-            ("NEWLINE", "\n"),
-            ("EOF", None)
-        ]
-
-        self.assertEqual(tokenize(source), expected)
-
-    def test_number(self):
-
-        tokens = tokenize("size 32")
-
-        self.assertIn(("NUMBER", 32), tokens)
-
-    def test_indentation(self):
-
-        source = 'column:\n    heading "Hello"'
-
-        tokens = tokenize(source)
-
-        self.assertIn(("INDENT", 4), tokens)
-        self.assertIn(("DEDENT", 0), tokens)
-
-    def test_invalid_indentation(self):
-
-        source = 'column:\n  heading "Hello"'
-
-        with self.assertRaises(SyntaxError):
-            tokenize(source)
-
-    def test_unclosed_string(self):
-
-        with self.assertRaises(SyntaxError):
-            tokenize('heading "Hello')
-
-    def test_unexpected_character(self):
-
-        with self.assertRaises(SyntaxError):
-            tokenize("@")
 
     def test_component_definition(self):
 
@@ -129,7 +129,7 @@ class TestLexer(unittest.TestCase):
             ("EOF", None)
         ]
 
-        self.assertEqual(tokenize(source), expected)
+        self.assertEqual([token[:2] for token in tokenize(source)], expected)
 
     def test_component_usage(self):
 
@@ -140,11 +140,11 @@ class TestLexer(unittest.TestCase):
             ("EOF", None)
         ]
 
-        self.assertEqual(tokenize("use Arrow"), expected)
+        self.assertEqual([token[:2] for token in tokenize("use Arrow")], expected)
 
     def test_component_name_case_sensitivity(self):
 
         tokens = tokenize("use Arrow\nuse arrow")
 
-        self.assertIn(("IDENTIFIER", "Arrow"), tokens)
-        self.assertIn(("IDENTIFIER", "arrow"), tokens)
+        self.assertIn(("IDENTIFIER", "Arrow"), [token[:2] for token in tokens])
+        self.assertIn(("IDENTIFIER", "arrow"), [token[:2] for token in tokens])
