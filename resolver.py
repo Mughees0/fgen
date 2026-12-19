@@ -5,8 +5,8 @@ PROPERTY_TYPES = {
     "padding": "NUMBER",
     "spacing": "NUMBER",
     "rounded": "NUMBER",
-    "color": "IDENTIFIER",
-    "background": "IDENTIFIER",
+    "color": "COLOR",
+    "background": "COLOR",
     "align": "IDENTIFIER",
     "justify": "IDENTIFIER"
 }
@@ -84,6 +84,9 @@ def resolve_value(value, bindings, expected_type):
         value,
         bindings
     )
+
+    if expected_type == "COLOR" and token_type in {"IDENTIFIER", "HEX_COLOR"}:
+        return resolved_value
 
     if token_type != expected_type:
 

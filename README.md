@@ -66,6 +66,14 @@ column:
 
 No closing tags. No CSS selectors. No frontend framework required.
 
+You can also use unquoted CSS hex colors for `color` and `background`, including in component arguments. Short and long forms both accept an optional alpha channel.
+
+```text
+button "Save":
+    background #2563eb
+    color #fff
+```
+
 ## Reusable and parameterized components
 
 Introduced in Fgen v0.2.0.

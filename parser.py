@@ -9,8 +9,8 @@ PROPERTIES = {
     "padding": "NUMBER",
     "spacing": "NUMBER",
     "rounded": "NUMBER",
-    "color": "IDENTIFIER",
-    "background": "IDENTIFIER",
+    "color": "COLOR",
+    "background": "COLOR",
     "align": "IDENTIFIER",
     "justify": "IDENTIFIER"
 }
@@ -38,6 +38,7 @@ class Parser:
             if token[0] not in {
                 "STRING",
                 "NUMBER",
+                "HEX_COLOR",
                 "IDENTIFIER"
             }:
                 raise SyntaxError(
@@ -331,5 +332,8 @@ class Parser:
             self.advance()
 
             return ("PARAMETER", token[1])
+
+        if expected_type == "COLOR" and token[0] in {"IDENTIFIER", "HEX_COLOR"}:
+            return self.advance()[1]
 
         return self.expect(expected_type)[1]

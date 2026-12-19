@@ -1,3 +1,6 @@
+from string import hexdigits
+
+
 KEYWORDS = {
     "page",
     "heading",
@@ -127,6 +130,25 @@ def tokenize(source):
             tokens.append(("STRING", value))
 
             i += 1
+
+        # CSS hex colors, with an optional alpha channel
+        elif char == "#":
+
+            start = i
+            i += 1
+
+            while i < len(source) and (
+                source[i].isalnum() or source[i] == "_"
+            ):
+                i += 1
+
+            digits = source[start + 1:i]
+            if len(digits) not in (3, 4, 6, 8) or any(
+                digit not in hexdigits for digit in digits
+            ):
+                raise SyntaxError("Invalid hexadecimal color")
+
+            tokens.append(("HEX_COLOR", source[start:i]))
 
         # Recognize numbers
         elif char.isdecimal():

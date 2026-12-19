@@ -80,6 +80,13 @@ class TestLexer(unittest.TestCase):
 
         self.assertEqual(tokenize(source), expected)
 
+    def test_hex_color(self):
+
+        self.assertIn(("HEX_COLOR", "#aBcD"), tokenize("color #aBcD"))
+
+        with self.assertRaisesRegex(SyntaxError, "Invalid hexadecimal color"):
+            tokenize("background #123xyz")
+
     def test_number(self):
 
         tokens = tokenize("size 32")

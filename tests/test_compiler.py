@@ -4,6 +4,50 @@ from compiler import compile_source
 
 class TestCompiler(unittest.TestCase):
 
+    def test_hex_colors(self):
+
+        for shade in ("#abc", "#0F08", "#2563eb", "#FFaabb80"):
+            with self.subTest(shade=shade):
+                html = compile_source(
+                    'page Home:\n'
+                    '    background #ffffff\n'
+                    '    text "Welcome":\n'
+                    f'        color {shade}\n'
+                )
+                self.assertIn("background-color: #ffffff;", html)
+                self.assertIn(f"color: {shade};", html)
+
+    def test_hex_color_argument(self):
+
+        html = compile_source("""
+component Label(shade):
+    text "#hello":
+        color shade
+
+page Home:
+    use Label(#AbC)
+""")
+        self.assertIn("color: #AbC;", html)
+        self.assertIn("#hello", html)
+
+    def test_invalid_hex_colors(self):
+
+        for shade in ("#", "#12", "#12345", "#fffffg", "#abcdefff0", "#１２３"):
+            with self.subTest(shade=shade):
+                with self.assertRaises(SyntaxError):
+                    compile_source(f"page Home:\n    background {shade}")
+
+    def test_hex_color_is_not_an_identifier_or_size(self):
+
+        for source in (
+            'page #abc:\n    text "Hi"',
+            'page Home:\n    width #fff',
+            'component Box(w):\n    column:\n        width w\nuse Box(#abc)'
+        ):
+            with self.subTest(source=source):
+                with self.assertRaises(SyntaxError):
+                    compile_source(source)
+
     def test_unused_component_missing_argument(self):
 
         source = '''
