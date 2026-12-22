@@ -67,6 +67,37 @@ class TestLexer(unittest.TestCase):
             tokens
         )
 
+    def test_inline_comments_preserve_instruction_boundaries(self):
+        uncommented = 'column:\n    text "Hello"\n    size 20'
+        commented = 'column: // Start column\n    text "Hello" // Body\n    size 20 // EOF'
+        self.assertEqual(tokenize(commented), tokenize(uncommented))
+
+    def test_standalone_comments_do_not_change_indentation(self):
+        uncommented = 'column:\n    text "First"\n    text "Second"\nheading "After"'
+        commented = (
+            '// Leading comment\n'
+            'column:\n'
+            '  // No block yet\n'
+            '    text "First"\n'
+            '// No dedent yet\n'
+            '        // No nested block\n'
+            '    text "Second"\n'
+            'heading "After"\n'
+            '// At EOF'
+        )
+        self.assertEqual(tokenize(commented), tokenize(uncommented))
+        self.assertEqual(tokenize('// Only comment'), [("EOF", None)])
+
+    def test_comment_delimiter_inside_string_remains_literal(self):
+        literal = 'text "chapter//section"'
+        tokens = tokenize(literal + ' // Outside the string')
+        self.assertIn(("STRING", "chapter//section"), tokens)
+        self.assertEqual(tokens, tokenize(literal))
+
+    def test_lone_slash_is_still_invalid(self):
+        with self.assertRaisesRegex(SyntaxError, "Unexpected character: /"):
+            tokenize('heading "Keep the error" /')
+
     def test_heading(self):
 
         source = 'heading "Hello"'

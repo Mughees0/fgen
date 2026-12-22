@@ -12,6 +12,20 @@ Source files conventionally use the `.ui` extension and UTF-8 encoding.
 - Empty lines are ignored.
 - Indentation determines element ownership.
 
+### Single-line comments
+
+`//` starts a comment that runs to the end of the line, or to the end of the file.
+A comment can follow an instruction or occupy its own line. A comment-only
+line is ignored for indentation, like an empty line. Indentation on lines
+with instructions still follows the four-space rule. Inside a quoted string,
+`//` is part of the text.
+
+```text
+page Home: // The main page
+    // Text in this block
+    text "Chapter 1 // Overview"
+```
+
 ## 3. Elements
 
 | Element | Value | Children |
@@ -79,7 +93,7 @@ The compiler converts source files into self-contained HTML documents with gener
 
 ## 8. Current limitations
 
-The language does not yet support variables, functions, events, comments, escaped quotation marks, hexadecimal colors, responsive breakpoints or reusable components.
+The language does not yet support variables, functions, events, multiline comments, escaped quotation marks, hexadecimal colors, responsive breakpoints or reusable components.
 
 Multiple top-level page declarations are not yet strictly validated.
 

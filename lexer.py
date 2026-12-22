@@ -28,6 +28,11 @@ KEYWORDS = {
 }
 
 
+def _comment_end(source, start):
+    newline = source.find("\n", start + 2)
+    return len(source) if newline == -1 else newline
+
+
 def tokenize(source):
     indent_stack = [0]
     at_line_start = True
@@ -59,6 +64,11 @@ def tokenize(source):
                 i += 1
                 continue
 
+            # Comment-only lines do not open or close blocks.
+            if source.startswith("//", i):
+                i = _comment_end(source, i) + 1
+                continue
+
             current_indent = indent_stack[-1]
 
             # Enter a new indentation level
@@ -87,6 +97,10 @@ def tokenize(source):
         # Skip spaces and tabs
         if char in " \t":
             i += 1
+
+        elif char == "/" and source.startswith("//", i):
+            # Let the normal newline handling terminate an instruction.
+            i = _comment_end(source, i)
 
         # Recognize newlines
         elif char == "\n":
